@@ -1,5 +1,9 @@
 # docker-sandbox-herdr
 
+> [!NOTE]
+> This repository is entirely LLM-generated: the code, workflows, tests, docs and commit
+> history were written by Claude (Anthropic) via Claude Code, under human direction.
+
 A Docker Sandboxes (`sbx`) template: the official OpenCode template
 (`docker/sandbox-templates:opencode-*`) plus [herdr](https://github.com/herdrdev/herdr).
 The sandbox starts `herdr` instead of `opencode`, and you run OpenCode sessions inside herdr panes.
