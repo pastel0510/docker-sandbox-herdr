@@ -1,7 +1,9 @@
 # Docker Sandboxes (sbx) template: OpenCode + herdr.
 #
-# Starts herdr instead of OpenCode. Inside herdr, open a pane and run
-# `opencode`, or let agents spawn panes with `herdr agent start --kind opencode`.
+# sbx keeps the opencode agent's own launch command, so start herdr with
+# `sbx exec -it <sandbox> herdr` (see README). CMD ["herdr"] applies to plain
+# `docker run`. Inside herdr, run `opencode` in a pane, or let agents spawn
+# panes with `herdr agent start --kind opencode`.
 #
 # The ARGs below are pinned and bumped by .github/workflows/bump.yml
 # (scripts/bump.py), which only takes releases that are at least 7 days old.

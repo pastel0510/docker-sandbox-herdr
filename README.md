@@ -10,7 +10,7 @@ A [Docker Sandboxes](https://docs.docker.com/ai/sandboxes/) (`sbx`) template tha
 
 It is the official OpenCode template (`docker/sandbox-templates:opencode-*`) plus:
 
-- herdr, started instead of OpenCode when the sandbox opens
+- herdr
 - herdr's OpenCode integration, so herdr shows each OpenCode pane as `working`,
   `blocked`, `done` or `idle` and can resume its session
 
@@ -20,14 +20,27 @@ same way as in the official template.
 ## Run it
 
 Requires Docker Desktop with Docker Sandboxes. The image is public on GHCR for
-`linux/amd64` and `linux/arm64`:
+`linux/amd64` and `linux/arm64`.
+
+Create the sandbox once, with the `opencode` agent so sbx sets OpenCode up
+(provider credentials and config) as usual:
 
 ```bash
-sbx run --template ghcr.io/pastel0510/docker-sandbox-herdr:latest opencode
+sbx create --name herdr \
+  --template ghcr.io/pastel0510/docker-sandbox-herdr:latest \
+  opencode ~/my-project
 ```
 
-If your sbx version opens straight into OpenCode instead of herdr, quit it and run
-`herdr` in the sandbox shell.
+Then start herdr in it. Run the same command again later to reattach; it also
+starts the sandbox if it is stopped:
+
+```bash
+sbx exec -it herdr herdr
+```
+
+`sbx run --name herdr` also works, but it uses the `opencode` agent's launch
+command and opens plain OpenCode rather than herdr. Clean up with
+`sbx stop herdr` and `sbx rm herdr`.
 
 | Tag | Meaning |
 | --- | --- |
@@ -56,7 +69,8 @@ docker build -t sbx-herdr:local .
 tests/smoke.sh sbx-herdr:local     # needs docker and python3 on the host
 docker image save sbx-herdr:local -o sbx-herdr.tar
 sbx template load sbx-herdr.tar
-sbx run -t sbx-herdr:local opencode
+sbx create --name herdr-local -t sbx-herdr:local opencode ~/my-project
+sbx exec -it herdr-local herdr
 ```
 
 ## How it stays up to date
