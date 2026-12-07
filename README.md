@@ -75,3 +75,11 @@ To check what a bump would do without changing anything:
 ```bash
 python3 scripts/bump.py --dry-run
 ```
+
+## Privacy
+
+`.github/workflows/privacy.yml` runs on every push and pull request. It fails
+if any commit's author or committer email is not a noreply address, or if
+[gitleaks](https://github.com/gitleaks/gitleaks) finds a secret anywhere in the
+history. Commit with your GitHub noreply address (`git config user.email
+<id>+<user>@users.noreply.github.com`).
