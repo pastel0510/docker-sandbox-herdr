@@ -49,4 +49,8 @@ RUN set -eu; \
     herdr --version; \
     herdr integration install opencode
 
+# herdr ships as a bare binary; Apache-2.0 requires passing its license on.
+# This repo's LICENSE is the same unmodified Apache-2.0 text herdr uses.
+COPY --chown=root:root LICENSE /usr/share/doc/herdr/LICENSE
+
 CMD ["herdr"]

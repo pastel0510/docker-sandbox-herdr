@@ -29,6 +29,8 @@ user="$(docker image inspect "$image" --format '{{.Config.User}}')"
 cmd="$(docker image inspect "$image" --format '{{json .Config.Cmd}}')"
 [ "$user" = "agent" ] || { echo "expected user agent, got $user"; exit 1; }
 [ "$cmd" = '["herdr"]' ] || { echo "expected CMD [\"herdr\"], got $cmd"; exit 1; }
+run 'grep -q "Apache License" /usr/share/doc/herdr/LICENSE' \
+  || { echo "herdr license text missing from image"; exit 1; }
 
 echo "--- opencode integration"
 run 'herdr integration status' | grep -E '^opencode: current' \
