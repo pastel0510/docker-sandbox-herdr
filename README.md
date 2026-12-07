@@ -15,12 +15,6 @@ CI publishes the image to GHCR for `linux/amd64` and `linux/arm64`:
 sbx run --template ghcr.io/pastel0510/docker-sandbox-herdr:latest opencode
 ```
 
-The repository is private, so the package is too. Give sbx a token that can read it first:
-
-```bash
-gh auth token | sbx secret set --registry ghcr.io --password-stdin
-```
-
 Tags:
 
 | Tag | Meaning |
