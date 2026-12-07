@@ -1,0 +1,83 @@
+name: bump
+
+# Daily: bump the base image, OpenCode and herdr to their newest releases that
+# are at least SOAK_DAYS old, test the result, then fast-forward the default
+# branch and publish. Nothing lands if the tests fail.
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: bump
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  packages: write
+
+env:
+  SOAK_DAYS: "7"
+  BRANCH: auto/bump
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.bump.outputs.changed }}
+      sha: ${{ steps.commit.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: Look for updates
+        id: bump
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/bump.py
+
+      - name: Commit to ${{ env.BRANCH }}
+        id: commit
+        if: steps.bump.outputs.changed == 'true'
+        env:
+          MESSAGE: ${{ steps.bump.outputs.message }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "$MESSAGE" -m "Each release has been public for at least ${SOAK_DAYS} days."
+          git push --force origin "HEAD:refs/heads/${BRANCH}"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "$MESSAGE" >> "$GITHUB_STEP_SUMMARY"
+
+  test:
+    needs: check
+    if: needs.check.outputs.changed == 'true'
+    uses: ./.github/workflows/image.yml
+    with:
+      ref: ${{ needs.check.outputs.sha }}
+      publish: false
+
+  release:
+    needs: [check, test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.check.outputs.sha }}
+          fetch-depth: 0
+
+      # Fast-forward only: if the default branch moved meanwhile, this fails
+      # and tomorrow's run starts over from the new head.
+      - name: Fast-forward ${{ github.event.repository.default_branch }}
+        run: |
+          git push origin "${{ needs.check.outputs.sha }}:refs/heads/${{ github.event.repository.default_branch }}"
+          git push origin --delete "${BRANCH}" || true
+
+  publish:
+    needs: [check, release]
+    uses: ./.github/workflows/image.yml
+    with:
+      ref: ${{ needs.check.outputs.sha }}
+      publish: true

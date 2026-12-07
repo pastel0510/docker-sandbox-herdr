@@ -1,0 +1,125 @@
+name: image
+
+# Builds and tests the image for amd64 and arm64. On the default branch (or
+# when called with publish: true) it also pushes a multi-arch image to GHCR.
+
+on:
+  push:
+    paths-ignore: ["**.md"]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Push the image to GHCR
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      ref:
+        description: Commit to build
+        type: string
+        required: true
+      publish:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Read pinned versions
+        id: v
+        run: |
+          echo "herdr=$(sed -n 's/^ARG HERDR_VERSION=//p' Dockerfile)" >> "$GITHUB_OUTPUT"
+          echo "opencode=$(sed -n 's/^ARG OPENCODE_VERSION=//p' Dockerfile)" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Build amd64
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          tags: sbx-herdr:amd64
+          cache-from: type=gha,scope=amd64
+          cache-to: type=gha,mode=max,scope=amd64
+
+      - name: Test amd64 (full smoke test)
+        run: tests/smoke.sh sbx-herdr:amd64
+
+      - name: Build arm64
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/arm64
+          load: true
+          tags: sbx-herdr:arm64
+          cache-from: type=gha,scope=arm64
+          cache-to: type=gha,mode=max,scope=arm64
+
+      - name: Test arm64 (emulated, versions and integration only)
+        run: tests/smoke.sh sbx-herdr:arm64 --quick
+
+      - name: Decide whether to publish
+        id: pub
+        run: |
+          if [ "${{ inputs.publish }}" = "true" ] || \
+             { [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref_name }}" = "${{ github.event.repository.default_branch }}" ]; }; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Log in to GHCR
+        if: steps.pub.outputs.publish == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push multi-arch image
+        if: steps.pub.outputs.publish == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          cache-from: |
+            type=gha,scope=amd64
+            type=gha,scope=arm64
+          tags: |
+            ${{ env.IMAGE }}:latest
+            ${{ env.IMAGE }}:herdr-${{ steps.v.outputs.herdr }}-opencode-${{ steps.v.outputs.opencode }}
+            ${{ env.IMAGE }}:sha-${{ steps.v.outputs.sha }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.description=Docker Sandboxes template with OpenCode and herdr
+            org.opencontainers.image.revision=${{ inputs.ref || github.sha }}
+
+      - name: Summary
+        if: steps.pub.outputs.publish == 'true'
+        run: |
+          {
+            echo "Published \`${IMAGE}:latest\`"
+            echo
+            echo "- herdr ${{ steps.v.outputs.herdr }}"
+            echo "- opencode ${{ steps.v.outputs.opencode }}"
+            echo
+            echo "\`sbx run --template ${IMAGE}:herdr-${{ steps.v.outputs.herdr }}-opencode-${{ steps.v.outputs.opencode }} opencode\`"
+          } >> "$GITHUB_STEP_SUMMARY"

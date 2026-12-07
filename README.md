@@ -1,29 +1,33 @@
 # docker-sandbox-herdr
 
 A Docker Sandboxes (`sbx`) template: the official OpenCode template
-(`docker/sandbox-templates:opencode`) plus [herdr](https://github.com/herdrdev/herdr).
+(`docker/sandbox-templates:opencode-*`) plus [herdr](https://github.com/herdrdev/herdr).
 The sandbox starts `herdr` instead of `opencode`, and you run OpenCode sessions inside herdr panes.
 
 The image also has herdr's OpenCode integration installed, so herdr shows each
 OpenCode pane as `working`, `blocked`, `done` or `idle` and can resume its session.
 
-## Build
+## Run it
 
-The sandbox daemon pulls templates from a registry, so push the image there:
-
-```bash
-docker build -t <you>/sbx-herdr:latest --push .
-sbx run --template docker.io/<you>/sbx-herdr:latest opencode
-```
-
-Or load it locally without a registry:
+CI publishes the image to GHCR for `linux/amd64` and `linux/arm64`:
 
 ```bash
-docker build -t sbx-herdr:local .
-docker image save sbx-herdr:local -o sbx-herdr.tar
-sbx template load sbx-herdr.tar
-sbx run -t sbx-herdr:local opencode
+sbx run --template ghcr.io/pastel0510/docker-sandbox-herdr:latest opencode
 ```
+
+The repository is private, so the package is too. Give sbx a token that can read it first:
+
+```bash
+gh auth token | sbx secret set --registry ghcr.io --password-stdin
+```
+
+Tags:
+
+| Tag | Meaning |
+| --- | --- |
+| `latest` | newest build of the default branch |
+| `herdr-<ver>-opencode-<ver>` | a specific pair of versions (rebuilt if the base image moves) |
+| `sha-<commit>` | exactly one commit |
 
 ## Use
 
@@ -38,8 +42,42 @@ herdr agent list
 
 `ctrl+b q` detaches; run `herdr` again to reattach.
 
-## Updating herdr
+## Build locally
 
-Bump `HERDR_VERSION` and the two `HERDR_SHA256_*` build args in the
-`Dockerfile` (checksums of `herdr-linux-x86_64` and `herdr-linux-aarch64` from the
-[release page](https://github.com/herdrdev/herdr/releases)).
+```bash
+docker build -t sbx-herdr:local .
+tests/smoke.sh sbx-herdr:local
+docker image save sbx-herdr:local -o sbx-herdr.tar
+sbx template load sbx-herdr.tar
+sbx run -t sbx-herdr:local opencode
+```
+
+## CI and automatic updates
+
+`.github/workflows/image.yml` builds amd64 and arm64 and runs
+`tests/smoke.sh` on each push and pull request. On amd64 it starts herdr and
+has it spawn an OpenCode agent; on emulated arm64 it checks versions and the
+integration only. Pushes to the default branch are published to GHCR.
+
+`.github/workflows/bump.yml` runs daily (and on demand). `scripts/bump.py` checks:
+
+- the base template: newest `docker/sandbox-templates:opencode-X.Y.Z` tag on Docker Hub, pinned by digest
+- OpenCode: newest `opencode-ai` release on npm
+- herdr: newest herdrdev/herdr GitHub release, with SHA-256 checksums for both architectures
+
+Each takes only releases that have been public for at least **7 days**
+(`SOAK_DAYS`), so a bad or compromised upstream release has time to be caught
+and pulled first. Prereleases, drafts and deprecated versions are skipped, and
+versions never go backwards. When something qualifies, the workflow commits
+the bump to `auto/bump`, runs the full build and tests on it, and only if they
+pass fast-forwards the default branch and publishes the image.
+
+The release step pushes straight to the default branch with the workflow's
+`GITHUB_TOKEN`. If you protect that branch, allow GitHub Actions to push to it,
+or the bump will stop before publishing.
+
+To check what a bump would do without changing anything:
+
+```bash
+python3 scripts/bump.py --dry-run
+```
