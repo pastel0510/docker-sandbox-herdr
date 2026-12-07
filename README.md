@@ -48,6 +48,39 @@ command and opens plain OpenCode rather than herdr. Clean up with
 | `herdr-<ver>-opencode-<ver>` | newest build with that pair of versions |
 | `sha-<commit>` | the build of one commit |
 
+## Lock down network access
+
+Creating the sandbox with the `opencode` agent applies the built-in OpenCode
+kit, and kits add their own network allow rules: every model provider OpenCode
+supports, GitHub, npm and opencode.ai. These apply under any sbx network preset,
+**including Locked Down** (`deny-all`), because a preset is not an explicit deny
+rule. See Docker's
+[local policy docs](https://docs.docker.com/ai/governance/local/).
+
+A deny rule takes precedence over every allow rule, the kit's included. To allow
+only the destinations you choose, deny the kit's hosts:
+
+```bash
+sbx policy deny network "api.anthropic.com,claude.ai,console.anthropic.com,api.business.githubcopilot.com,api.enterprise.githubcopilot.com,api.github.com,api.githubcopilot.com,api.individual.githubcopilot.com,copilot.github.com,github.com,*.githubusercontent.com,raw.githubusercontent.com,codeload.github.com,aiplatform.googleapis.com,generativelanguage.googleapis.com,oauth2.googleapis.com,vertexai.googleapis.com,api.groq.com,api.openai.com,openai.com,auth.openai.com,chatgpt.com,openrouter.ai,api.x.ai,registry.npmjs.org,opencode.ai,*.opencode.ai,deb.debian.org,dhi.io"
+```
+
+Before running it, remove from the list every host you want reachable, because
+a deny also overrides your own allow rules:
+
+- your model provider, for example `api.anthropic.com` or `api.openai.com`
+- `registry.npmjs.org`, if you want `opencode upgrade` to work
+- `github.com` and `*.githubusercontent.com`, if you want `herdr update` to work
+
+The command applies to every sandbox. To limit it to one, add
+`--sandbox herdr` after `network`; those rules are removed with the sandbox.
+Check the result with `sbx policy ls` and
+`sbx policy check network <host>`.
+
+The list is the kit's rule set as observed in sbx at the time of writing and may
+change between sbx versions; compare it with `sbx policy ls herdr`. With an
+enforced Docker organization policy, kit and local allow rules are ignored
+entirely and only the organization's allow rules apply.
+
 ## Use
 
 herdr opens a workspace with a shell pane. Run `opencode` in any pane, or split
