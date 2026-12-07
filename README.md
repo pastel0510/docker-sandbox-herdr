@@ -109,3 +109,16 @@ python3 scripts/bump.py --dry-run
   [gitleaks](https://github.com/gitleaks/gitleaks) finds a secret anywhere in the
   history. Commit with your GitHub noreply address
   (`git config user.email <id>+<user>@users.noreply.github.com`).
+
+## License
+
+The files in this repository are licensed under the [Apache License 2.0](LICENSE).
+
+The published image also contains third-party software under its own licenses,
+which this license does not change:
+
+| Component | License |
+| --- | --- |
+| [herdr](https://github.com/herdrdev/herdr) | Apache-2.0 |
+| [OpenCode](https://github.com/anomalyco/opencode) (`opencode-ai`) | MIT |
+| [`docker/sandbox-templates`](https://hub.docker.com/r/docker/sandbox-templates) base image (Ubuntu and bundled tools) | the licenses of its components |
